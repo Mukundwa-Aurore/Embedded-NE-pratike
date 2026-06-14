@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Face Locking — System Flowchart</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1114;
+      --card: #f6f0e8;
+      --ink: #15171a;
+      --muted: #5c646c;
+      --accent: #2f6fd6;
+      --green: #1f9d63;
+      --amber: #d5891d;
+      --line: rgba(21, 23, 26, 0.12);
+      --sans: "Plus Jakarta Sans", system-ui, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--ink);
+      background:
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        var(--bg);
+      background-size: 40px 40px;
+      line-height: 1.55;
+    }
+
+    .wrap {
+      width: min(1100px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 48px;
+    }
+
+    header {
+      color: #f4efe6;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.6rem, 4vw, 2.4rem);
+      font-weight: 700;
+    }
+
+    header p {
+      margin: 0;
+      color: #b8c0c8;
+      max-width: 62ch;
+    }
+
+    nav {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    nav a {
+      color: #e8eef5;
+      text-decoration: none;
+      font-size: 0.9rem;
+      padding: 8px 14px;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px;
+      background: rgba(255,255,255,0.05);
+    }
+
+    nav a:hover { background: rgba(255,255,255,0.12); }
+    nav a.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    section {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 22px 24px 26px;
+      margin-bottom: 18px;
+      border: 1px solid var(--line);
+    }
+
+    section h2 {
+      margin: 0 0 6px;
+      font-size: 1.15rem;
+    }
+
+    section > p {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 0.88rem;
+      padding: 10px 12px;
+      background: #fff;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      flex-shrink: 0;
+      margin-top: 4px;
+    }
+
+    .mermaid {
+      background: #fff;
+      border-radius: 10px;
+      padding: 16px 8px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    th {
+      background: #ebe5dc;
+      font-weight: 600;
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: #ebe5dc;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    footer {
+      color: #9aa3ad;
+      font-size: 0.85rem;
+      text-align: center;
+      padding-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Face Locking — System Flowchart</h1>
+      <p>High-level view of how enrollment, recognition, face locking, MQTT, and the ESP8266 servo camera work together.</p>
+    </header>
+
+    <nav>
+      <a class="active" href="system-flowchart.html">System Flowchart</a>
+      <a href="control-flow.html">Control Flow</a>
+      <a href="../dashboard/index.html">Live Dashboard</a>
+    </nav>
+
+    <section>
+      <h2>Big picture</h2>
+      <p>Three main paths: prepare identities, recognize locally, or run the full tracking stack with hardware.</p>
+      <div class="mermaid">
+flowchart TB
+  subgraph SETUP["1 — Setup (one time)"]
+    MODELS["models/<br/>embedder_arcface.onnx<br/>face_landmarker.task"]
+    ENROLL["python -m src.enroll"]
+    CROPS["data/enroll/&lt;name&gt;/*.jpg"]
+    DB["data/db/face_db.npz"]
+    ENROLL --> CROPS
+    ENROLL --> DB
+    MODELS -.-> ENROLL
+  end
+
+  subgraph LOCAL["2 — Local recognition (no hardware)"]
+    REC["python -m src.recognize"]
+    CAM1["Webcam"]
+    LOGS["logs/&lt;Name&gt;_history_*.txt"]
+    CAM1 --> REC
+    DB -.-> REC
+    REC --> LOGS
+  end
+
+  subgraph TRACK["3 — MQTT servo tracking (full system)"]
+    MQTT_PY["recognize_mqtt.py"]
+    BROKER["MQTT Broker<br/>157.173.101.159"]
+    ESP["ESP8266 + Pan Servo"]
+    DASH["dashboard/index.html"]
+    CAM2["Webcam"]
+    CAM2 --> MQTT_PY
+    DB -.-> MQTT_PY
+    MQTT_PY -->|"port 1883<br/>movement + status"| BROKER
+    BROKER -->|"vision/aurore-mukundwa/movement"| ESP
+    BROKER -->|"WebSocket :9001"| DASH
+    MQTT_PY --> LOGS
+  end
+
+  SETUP --> LOCAL
+  SETUP --> TRACK
+      </div>
+    </section>
+
+    <section>
+      <h2>Face recognition pipeline (every frame)</h2>
+      <p>Same core pipeline in <code>recognize.py</code> and <code>recognize_mqtt.py</code>.</p>
+      <div class="mermaid">
+flowchart LR
+  A["Camera frame<br/>BGR image"] --> B["Haar cascade<br/>find face boxes"]
+  B --> C["MediaPipe FaceMesh<br/>5 landmarks per ROI"]
+  C --> D["align_face_5pt<br/>112×112 crop"]
+  D --> E["ArcFace ONNX<br/>embedding vector"]
+  E --> F["Cosine match<br/>vs face_db.npz"]
+  F --> G{"Distance ≤ threshold?"}
+  G -->|Yes| H["Known name"]
+  G -->|No| I["Unknown"]
+  H --> J["Optional: lock face<br/>track position & actions"]
+  I --> J
+      </div>
+    </section>
+
+    <section>
+      <h2>MQTT data flow (tracking mode)</h2>
+      <p>Python publishes commands; ESP8266 moves the servo; the browser dashboard listens for live status.</p>
+      <div class="mermaid">
+flowchart LR
+  subgraph PC["Your PC"]
+    PY["recognize_mqtt.py"]
+  end
+
+  subgraph NET["Network"]
+    BRK["MQTT Broker"]
+  end
+
+  subgraph HW["Hardware"]
+    ESP["ESP8266"]
+    SRV["Pan servo<br/>0° – 180°"]
+    ESP --> SRV
+  end
+
+  subgraph UI["Browser"]
+    WEB["dashboard/index.html"]
+  end
+
+  PY -->|"LEFT, RIGHT, CENTER<br/>SEARCH, IDLE<br/>topic: vision/aurore-mukundwa/movement"| BRK
+  PY -->|"JSON status<br/>topic: vision/aurore-mukundwa/status"| BRK
+  BRK --> ESP
+  BRK -->|"WebSocket ws://…:9001"| WEB
+      </div>
+    </section>
+
+    <section>
+      <h2>Movement commands (what they mean)</h2>
+      <table>
+        <thead>
+          <tr><th>Command</th><th>When Python sends it</th><th>What ESP8266 does</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>IDLE</code></td><td>No face is locked</td><td>Stop moving; hold position</td></tr>
+          <tr><td><code>LEFT</code></td><td>Locked face is left of frame center</td><td>Rotate servo left (step size in payload, e.g. <code>LEFT:3</code>)</td></tr>
+          <tr><td><code>RIGHT</code></td><td>Locked face is right of frame center</td><td>Rotate servo right</td></tr>
+          <tr><td><code>CENTER</code></td><td>Face is inside the horizontal deadzone</td><td>Hold angle; wait for next LEFT/RIGHT</td></tr>
+          <tr><td><code>SEARCH</code></td><td>Locked face lost from camera</td><td>Sweep 0° ↔ 180° until face reappears</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Project files at a glance</h2>
+      <div class="legend">
+        <div class="legend-item"><span class="dot" style="background:#2f6fd6"></span><span><strong>src/enroll.py</strong> — Capture samples and build the face database.</span></div>
+        <div class="legend-item"><span class="dot" style="background:#1f9d63"></span><span><strong>src/recognize.py</strong> — Local recognition + face lock + action logs.</span></div>
+        <div class="legend-item"><span class="dot" style="background:#d5891d"></span><span><strong>recognize_mqtt.py</strong> — Same as above + MQTT movement & dashboard JSON.</span></div>
+        <div class="legend-item"><span class="dot" style="background:#8b5cf6"></span><span><strong>face_tracker_servo.ino</strong> — Wi-Fi, MQTT subscribe, servo control.</span></div>
+        <div class="legend-item"><span class="dot" style="background:#ca3f3f"></span><span><strong>dashboard/index.html</strong> — Live MQTT status in the browser.</span></div>
+        <div class="legend-item"><span class="dot" style="background:#78818b"></span><span><strong>data/db/face_db.npz</strong> — Stored face embeddings (name → vector).</span></div>
+      </div>
+    </section>
+
+    <footer>Open <code>docs/control-flow.html</code> for step-by-step loop and state-machine details.</footer>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "base",
+      themeVariables: {
+        primaryColor: "#e8eef5",
+        primaryTextColor: "#15171a",
+        primaryBorderColor: "#2f6fd6",
+        lineColor: "#5c646c",
+        secondaryColor: "#f0ebe3",
+        tertiaryColor: "#fff"
+      },
+      flowchart: { curve: "basis", padding: 12 }
+    });
+  </script>
+</body>
+</html>

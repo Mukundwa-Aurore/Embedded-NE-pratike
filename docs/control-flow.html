@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Face Locking — Control Flow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1114;
+      --card: #f6f0e8;
+      --ink: #15171a;
+      --muted: #5c646c;
+      --accent: #1f9d63;
+      --blue: #2f6fd6;
+      --amber: #d5891d;
+      --line: rgba(21, 23, 26, 0.12);
+      --sans: "Plus Jakarta Sans", system-ui, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--ink);
+      background:
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        var(--bg);
+      background-size: 40px 40px;
+      line-height: 1.55;
+    }
+
+    .wrap {
+      width: min(1100px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 48px;
+    }
+
+    header {
+      color: #f4efe6;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.6rem, 4vw, 2.4rem);
+      font-weight: 700;
+    }
+
+    header p {
+      margin: 0;
+      color: #b8c0c8;
+      max-width: 68ch;
+    }
+
+    nav {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    nav a {
+      color: #e8eef5;
+      text-decoration: none;
+      font-size: 0.9rem;
+      padding: 8px 14px;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px;
+      background: rgba(255,255,255,0.05);
+    }
+
+    nav a:hover { background: rgba(255,255,255,0.12); }
+    nav a.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    section {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 22px 24px 26px;
+      margin-bottom: 18px;
+      border: 1px solid var(--line);
+    }
+
+    section h2 {
+      margin: 0 0 6px;
+      font-size: 1.15rem;
+    }
+
+    section h3 {
+      margin: 18px 0 8px;
+      font-size: 0.98rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    section > p {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .mermaid {
+      background: #fff;
+      border-radius: 10px;
+      padding: 16px 8px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      margin-bottom: 8px;
+    }
+
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .key {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+    }
+
+    .key kbd {
+      font-family: var(--mono);
+      background: #ebe5dc;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.82rem;
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: #ebe5dc;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .note {
+      background: #fff;
+      border-left: 4px solid var(--blue);
+      padding: 12px 14px;
+      border-radius: 0 8px 8px 0;
+      font-size: 0.9rem;
+      margin-top: 12px;
+    }
+
+    footer {
+      color: #9aa3ad;
+      font-size: 0.85rem;
+      text-align: center;
+      padding-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Face Locking — Control Flow</h1>
+      <p>Step-by-step logic for the Python recognizer, face-lock state machine, MQTT movement decisions, and the ESP8266 main loop.</p>
+    </header>
+
+    <nav>
+      <a href="system-flowchart.html">System Flowchart</a>
+      <a class="active" href="control-flow.html">Control Flow</a>
+      <a href="../dashboard/index.html">Live Dashboard</a>
+    </nav>
+
+    <section>
+      <h2>Python main loop (<code>recognize_mqtt.py</code>)</h2>
+      <p>Runs continuously until you press <code>q</code>. Each iteration processes one camera frame.</p>
+      <div class="mermaid">
+flowchart TD
+  START(["Start"]) --> INIT["Load models, DB, camera<br/>Connect MQTT broker"]
+  INIT --> LOOP{"Main loop"}
+
+  LOOP --> READ["Read frame from webcam"]
+  READ -->|fail| END(["Quit & cleanup"])
+  READ -->|ok| DETECT["Detect faces<br/>Haar → FaceMesh → align → embed → match"]
+
+  DETECT --> TIMEOUT{"Face lock timeout?<br/>&gt; 40s without seeing target"}
+  TIMEOUT -->|yes| UNLOCK["Unlock, save logs,<br/>publish IDLE"]
+  TIMEOUT -->|no| PERFACE["For each face: label,<br/>smooth names, update lock"]
+
+  UNLOCK --> MOVE
+  PERFACE --> MOVE["Compute movement command"]
+
+  MOVE --> PUB["Publish MQTT movement<br/>+ dashboard status JSON"]
+  PUB --> DRAW["Draw overlay & show window"]
+  DRAW --> KEYS{"Key pressed?"}
+
+  KEYS -->|q| END
+  KEYS -->|l| LOCK["Lock / unlock selected face"]
+  KEYS -->|← →| SELECT["Change selected face"]
+  KEYS -->|+ - r d| TUNE["Threshold / reload / debug"]
+  KEYS -->|none| LOOP
+  LOCK --> LOOP
+  SELECT --> LOOP
+  TUNE --> LOOP
+      </div>
+
+      <h3>Keyboard controls</h3>
+      <div class="keys">
+        <div class="key"><kbd>l</kbd> Lock or unlock the selected recognized face</div>
+        <div class="key"><kbd>←</kbd> <kbd>→</kbd> or <kbd>a</kbd> <kbd>f</kbd> Pick which face to lock</div>
+        <div class="key"><kbd>+</kbd> <kbd>-</kbd> Raise or lower match threshold</div>
+        <div class="key"><kbd>r</kbd> Reload <code>face_db.npz</code> from disk</div>
+        <div class="key"><kbd>d</kbd> Toggle debug overlay</div>
+        <div class="key"><kbd>q</kbd> Quit and publish IDLE</div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Face lock state machine</h2>
+      <p>Locking is manual (press <code>l</code>). While locked, the system tracks position and logs head moves, blinks, and smiles.</p>
+      <div class="mermaid">
+stateDiagram-v2
+  [*] --> NoLock: App starts
+
+  NoLock --> NoLock: Detect faces, auto-select first known face
+  NoLock --> Locked: User presses l on selected face
+
+  Locked --> Tracking: Target visible in frame
+  Locked --> Searching: Target missing ≥ search_delay
+  Locked --> NoLock: User presses l, timeout 40s, or quit
+
+  Tracking --> Tracking: LEFT / RIGHT / CENTER from horizontal error
+  Tracking --> Searching: Face not found in frame
+
+  Searching --> Tracking: Same person recognized again
+  Searching --> Searching: Publish SEARCH, servo sweeps
+
+  NoLock --> [*]: Quit
+      </div>
+      <div class="note">
+        <strong>While locked & visible:</strong> horizontal error = face center X − frame center X.
+        Inside the deadzone → <code>CENTER</code>. Left of center → <code>LEFT</code>. Right → <code>RIGHT</code>.
+        Hysteresis prevents jitter when the face is near the center line.
+      </div>
+    </section>
+
+    <section>
+      <h2>Movement command decision (Python)</h2>
+      <p>Computed every frame after face detection. Commands are debounced with <code>command_confirm_frames</code> before changing LEFT/RIGHT/CENTER.</p>
+      <div class="mermaid">
+flowchart TD
+  A{"Is a face locked?"} -->|No| IDLE["movement = IDLE"]
+  A -->|Yes| B{"Locked person<br/>found this frame?"}
+
+  B -->|Yes| C["error_x = face_x − frame_center<br/>Apply EMA smoothing"]
+  C --> D{"abs(error_x) ≤ deadzone?"}
+  D -->|Yes| CENTER["CENTER"]
+  D -->|No| E{"error_x &lt; 0?"}
+  E -->|Yes| LEFT["LEFT (+ step from error)"]
+  E -->|No| RIGHT["RIGHT (+ step from error)"]
+
+  B -->|No| F{"Missing longer than<br/>search_delay_sec?"}
+  F -->|No| HOLD["Keep last track command"]
+  F -->|Yes| SEARCH["SEARCH"]
+
+  IDLE --> PUB["format_track_command → MQTT publish"]
+  CENTER --> PUB
+  LEFT --> PUB
+  RIGHT --> PUB
+  HOLD --> PUB
+  SEARCH --> PUB
+      </div>
+    </section>
+
+    <section>
+      <h2>Per-face recognition (inner loop)</h2>
+      <p>Runs once per detected face index in the current frame.</p>
+      <div class="mermaid">
+flowchart TD
+  F1["Face bounding box + 5 keypoints"] --> AL["align_face_5pt → 112×112"]
+  AL --> EM["ArcFace embed"]
+  EM --> SM["Average last 5 embeddings<br/>L2 normalize"]
+  SM --> MT["Match vs DB<br/>cosine distance"]
+  MT --> LB["Majority vote on last 7 labels<br/>reduce flicker"]
+
+  LB --> CHK{"Same as locked target?"}
+  CHK -->|Yes| UPD["update_position(kps)<br/>blink / smile / head move logs"]
+  CHK -->|No| DISP["Draw box + name only"]
+  UPD --> DISP
+      </div>
+    </section>
+
+    <section>
+      <h2>ESP8266 control flow (<code>face_tracker_servo.ino</code>)</h2>
+      <p>The board runs <code>setup()</code> once, then <code>loop()</code> forever. Movement comes from MQTT or Serial Monitor.</p>
+
+      <h3>Setup (once)</h3>
+      <div class="mermaid">
+flowchart LR
+  S1["Serial.begin"] --> S2["Attach servo @ 90°"]
+  S2 --> S3["Configure MQTT client"]
+  S3 --> S4["connectWiFi"]
+      </div>
+
+      <h3>Loop (every tick)</h3>
+      <div class="mermaid">
+flowchart TD
+  L1["loop()"] --> L2{"Wi-Fi connected?"}
+  L2 -->|No| WIFI["connectWiFi"]
+  L2 -->|Yes| L3{"MQTT connected?"}
+  WIFI --> L3
+  L3 -->|No| MQTT["connectMqtt + subscribe topic"]
+  L3 -->|Yes| L4["mqttClient.loop()"]
+  MQTT --> L4
+  L4 --> L5["handleSerial()"]
+  L5 --> L6["handleServo()"]
+  L6 --> L1
+      </div>
+
+      <h3>handleServo() — command handling</h3>
+      <div class="mermaid">
+flowchart TD
+  H0["handleServo()"] --> H1{"Command timeout?<br/>200ms track / 1200ms search"}
+  H1 -->|Yes| IDLE["currentCommand = IDLE"]
+  H1 -->|No| H2{"currentCommand?"}
+
+  H2 -->|CENTER| HOLD["Switch to IDLE<br/>hold angle"]
+  H2 -->|SEARCH| SW["Sweep 0°↔180°<br/>pause 1.5s at ends"]
+  H2 -->|LEFT| TL["Step left every 25ms<br/>optional LEFT:N step size"]
+  H2 -->|RIGHT| TR["Step right every 25ms"]
+  H2 -->|IDLE| STOP["No movement"]
+
+  IDLE --> H2
+      </div>
+
+      <h3>MQTT callback (incoming message)</h3>
+      <div class="mermaid">
+flowchart LR
+  M1["Message on topic<br/>vision/aurore-mukundwa/movement"] --> M2["parseCommand<br/>LEFT RIGHT CENTER SEARCH IDLE"]
+  M2 --> M3{"Entering SEARCH?"}
+  M3 -->|Yes| M4["Set sweep direction<br/>from current angle"]
+  M3 -->|No| M5["Update currentCommand"]
+  M4 --> M5
+  M5 --> M6["Reset lastCommandAt timer"]
+      </div>
+
+      <div class="note">
+        <strong>Timeout safety:</strong> If no fresh MQTT message arrives within 200 ms (tracking) or 1200 ms (search), the servo stops at IDLE so it does not run away.
+        Python sends keepalive publishes for LEFT, RIGHT, and SEARCH so the stream stays alive.
+      </div>
+    </section>
+
+    <section>
+      <h2>Enrollment control flow (<code>src/enroll.py</code>)</h2>
+      <p>Separate one-time path to add people to the database before recognition works.</p>
+      <div class="mermaid">
+flowchart TD
+  E0(["Start enroll"]) --> E1["Enter person name"]
+  E1 --> E2["Open camera loop"]
+  E2 --> E3{"Face detected?"}
+  E3 -->|No| E2
+  E3 -->|Yes| E4{"SPACE or auto-capture?"}
+  E4 -->|Capture| E5["Save aligned 112×112 crop"]
+  E5 --> E6{"Enough samples<br/>≥ 15?"}
+  E6 -->|No| E2
+  E6 -->|Yes| E7{"Press s to save?"}
+  E7 -->|Yes| E8["Mean embeddings → face_db.npz"]
+  E7 -->|No| E2
+  E8 --> E9(["Done / enroll another"])
+      </div>
+    </section>
+
+    <footer>Open these files in any browser — no server required. Diagrams render via Mermaid CDN (needs internet once).</footer>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "base",
+      themeVariables: {
+        primaryColor: "#e8f5ee",
+        primaryTextColor: "#15171a",
+        primaryBorderColor: "#1f9d63",
+        lineColor: "#5c646c",
+        secondaryColor: "#f0ebe3",
+        tertiaryColor: "#fff"
+      },
+      flowchart: { curve: "basis", padding: 12 },
+      stateDiagram: { padding: 16 }
+    });
+  </script>
+</body>
+</html>

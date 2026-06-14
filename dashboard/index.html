@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vision Control - Face Servo MQTT Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <style>
+        :root {
+            --violet-950: #1e1033;
+            --violet-900: #2d1b4e;
+            --violet-800: #3f2870;
+            --violet-700: #5b3d9e;
+            --violet-600: #7c5cbf;
+            --violet-500: #9b7ad4;
+            --violet-400: #b99de8;
+            --violet-300: #d4c4f5;
+            --violet-200: #ebe4fb;
+            --violet-100: #f6f2fd;
+            --ink: #f6f2fd;
+            --ink-soft: #c9b8e8;
+            --ink-faint: #8a72b0;
+            --surface: #261740;
+            --surface-2: #311f52;
+            --surface-3: #1a0f2c;
+            --stroke: rgba(185, 157, 232, 0.2);
+            --stroke-strong: rgba(185, 157, 232, 0.45);
+            --green: #4ade80;
+            --amber: #facc15;
+            --blue: #38bdf8;
+            --red: #fb7185;
+            --steel: #94a3b8;
+            --mono: "Source Code Pro", ui-monospace, monospace;
+            --sans: "DM Sans", system-ui, sans-serif;
+            --sidebar-w: 272px;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: var(--sans);
+            color: var(--ink);
+            background: var(--violet-950);
+        }
+
+        .app-frame {
+            display: grid;
+            grid-template-columns: var(--sidebar-w) 1fr;
+            min-height: 100vh;
+        }
+
+        /* ── Sidebar ── */
+        .sidebar {
+            background: var(--surface-3);
+            border-right: 1px solid var(--stroke);
+            padding: 24px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        .sidebar-brand h1 {
+            margin: 0;
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            line-height: 1.15;
+        }
+
+        .subtitle {
+            margin-top: 6px;
+            color: var(--ink-faint);
+            font-family: var(--mono);
+            font-size: 0.68rem;
+            line-height: 1.4;
+        }
+
+        .sidebar-section-label {
+            font-family: var(--mono);
+            font-size: 0.62rem;
+            text-transform: uppercase;
+            letter-spacing: 0.14em;
+            color: var(--ink-faint);
+            margin-bottom: 10px;
+        }
+
+        .pill {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid var(--stroke);
+            border-radius: 10px;
+            color: var(--ink-soft);
+            font-family: var(--mono);
+            font-size: 0.74rem;
+            font-weight: 500;
+            background: var(--surface);
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--steel);
+            flex-shrink: 0;
+        }
+
+        .connected .dot {
+            background: var(--green);
+            box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.18);
+        }
+        .connecting .dot {
+            background: var(--amber);
+            animation: blink 1s step-end infinite;
+        }
+        .offline .dot {
+            background: var(--red);
+        }
+
+        @keyframes blink {
+            50% { opacity: 0.3; }
+        }
+
+        .controls {
+            display: grid;
+            gap: 14px;
+        }
+
+        label {
+            display: grid;
+            gap: 5px;
+            color: var(--ink-faint);
+            font-family: var(--mono);
+            font-size: 0.62rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        input {
+            width: 100%;
+            min-height: 38px;
+            border: 1px solid var(--stroke);
+            border-radius: 8px;
+            padding: 8px 10px;
+            background: var(--violet-950);
+            color: var(--violet-200);
+            font-family: var(--mono);
+            font-size: 0.76rem;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--violet-500);
+        }
+
+        button {
+            min-height: 40px;
+            border: 1px solid var(--violet-600);
+            border-radius: 8px;
+            background: var(--violet-700);
+            color: var(--violet-100);
+            font-family: var(--mono);
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 4px;
+        }
+
+        button:hover {
+            background: var(--violet-600);
+        }
+
+        /* ── Workspace ── */
+        .workspace {
+            padding: 20px 24px 28px;
+            display: grid;
+            gap: 16px;
+            align-content: start;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1.4fr 1fr;
+            grid-template-rows: auto auto;
+            gap: 16px;
+        }
+
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--stroke);
+            border-radius: 16px;
+            padding: 20px;
+        }
+
+        .panel.blue {
+            background: var(--surface-2);
+        }
+
+        .panel-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .panel-title span:first-child {
+            font-size: 0.72rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--violet-400);
+        }
+
+        .panel-title span:last-child {
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            color: var(--ink-faint);
+            overflow-wrap: anywhere;
+            text-align: right;
+        }
+
+        /* ── Command deck (movement + arc servo) ── */
+        .panel.main-panel {
+            grid-row: span 2;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .command-body {
+            flex: 1;
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            gap: 8px;
+            min-height: 340px;
+        }
+
+        .movement {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .movement-value {
+            font-family: var(--mono);
+            font-size: clamp(2.2rem, 5vw, 3.6rem);
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            padding: 6px 14px;
+            border-radius: 10px;
+            border: 2px solid currentColor;
+            line-height: 1;
+        }
+
+        .movement-value.LEFT { color: var(--amber); background: rgba(250, 204, 21, 0.08); }
+        .movement-value.RIGHT { color: var(--blue); background: rgba(56, 189, 248, 0.08); }
+        .movement-value.CENTER { color: var(--green); background: rgba(74, 222, 128, 0.08); }
+        .movement-value.SEARCH { color: var(--red); background: rgba(251, 113, 133, 0.08); animation: search-pulse 0.8s ease-in-out infinite alternate; }
+        .movement-value.IDLE { color: var(--steel); background: rgba(148, 163, 184, 0.08); }
+
+        @keyframes search-pulse {
+            from { opacity: 1; }
+            to { opacity: 0.55; }
+        }
+
+        .movement .metric {
+            min-width: 96px;
+            min-height: auto;
+            text-align: right;
+            border: none;
+            background: transparent;
+            padding: 0;
+        }
+
+        .movement .metric span {
+            margin-bottom: 4px;
+        }
+
+        .movement .metric strong {
+            font-size: 1.6rem;
+            color: var(--violet-300);
+        }
+
+        /* Arc servo gauge */
+        .servo-track {
+            position: relative;
+            width: min(100%, 320px);
+            height: 160px;
+            margin: 0 auto;
+            overflow: visible;
+        }
+
+        .servo-track::before {
+            content: "";
+            position: absolute;
+            bottom: 8px;
+            left: 50%;
+            width: 260px;
+            height: 130px;
+            transform: translateX(-50%);
+            border: 3px solid var(--stroke);
+            border-bottom: none;
+            border-radius: 130px 130px 0 0;
+            background: linear-gradient(180deg, rgba(91, 61, 158, 0.25) 0%, transparent 70%);
+        }
+
+        .servo-track::after {
+            content: "L";
+            position: absolute;
+            bottom: 4px;
+            left: calc(50% - 128px);
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--ink-faint);
+        }
+
+        .servo-track .arc-label-r {
+            position: absolute;
+            bottom: 4px;
+            right: calc(50% - 128px);
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--ink-faint);
+        }
+
+        .servo-knob {
+            position: absolute;
+            bottom: 8px;
+            left: 50%;
+            width: 22px;
+            height: 22px;
+            border-radius: 4px;
+            background: var(--steel);
+            border: 2px solid var(--violet-300);
+            transform: translate(-50%, 0) rotate(0deg);
+            transform-origin: 50% calc(-110px + 11px);
+            transition: transform 220ms cubic-bezier(0.34, 1.2, 0.64, 1), background 180ms ease;
+            box-shadow: 0 0 16px rgba(155, 122, 212, 0.5);
+            z-index: 2;
+        }
+
+        .servo-knob.LEFT { transform: translate(-50%, 0) rotate(-72deg); background: var(--amber); border-color: #fef08a; }
+        .servo-knob.RIGHT { transform: translate(-50%, 0) rotate(72deg); background: var(--blue); border-color: #7dd3fc; }
+        .servo-knob.CENTER { transform: translate(-50%, 0) rotate(0deg); background: var(--green); border-color: #86efac; }
+        .servo-knob.SEARCH { background: var(--red); border-color: #fda4af; animation: arc-scan 1.2s ease-in-out infinite; }
+        .servo-knob.IDLE { transform: translate(-50%, 0) rotate(0deg); background: var(--steel); }
+
+        @keyframes arc-scan {
+            0%, 100% { transform: translate(-50%, 0) rotate(-72deg); }
+            50% { transform: translate(-50%, 0) rotate(72deg); }
+        }
+
+        .servo-center-mark {
+            position: absolute;
+            bottom: 8px;
+            left: 50%;
+            width: 2px;
+            height: 14px;
+            background: var(--violet-500);
+            transform: translateX(-50%);
+            border-radius: 2px;
+        }
+
+        /* ── Metric chips ── */
+        .metrics {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .metric {
+            flex: 1 1 calc(50% - 10px);
+            min-height: 72px;
+            border: 1px dashed var(--stroke);
+            border-radius: 12px;
+            padding: 12px 14px;
+            background: rgba(30, 16, 51, 0.5);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .metric::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--violet-600);
+            border-radius: 4px 0 0 4px;
+        }
+
+        .metric span {
+            display: block;
+            color: var(--ink-faint);
+            font-family: var(--mono);
+            font-size: 0.62rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin-bottom: 6px;
+        }
+
+        .metric strong {
+            display: block;
+            font-family: var(--mono);
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: var(--violet-200);
+            overflow-wrap: anywhere;
+        }
+
+        /* ── Face lock card ── */
+        .lock-card-inner {
+            display: grid;
+            gap: 14px;
+        }
+
+        .lock-state {
+            display: inline-block;
+            font-size: 1.5rem;
+            font-weight: 700;
+            padding: 10px 18px;
+            border-radius: 999px;
+            border: 2px solid var(--violet-600);
+            background: rgba(91, 61, 158, 0.2);
+            color: var(--violet-200);
+            width: fit-content;
+        }
+
+        .target-name {
+            font-family: var(--mono);
+            font-size: 0.8rem;
+            color: var(--ink-soft);
+            overflow-wrap: anywhere;
+            padding: 12px;
+            border-left: 3px solid var(--violet-500);
+            background: rgba(0, 0, 0, 0.15);
+            border-radius: 0 8px 8px 0;
+        }
+
+        .provider-chip {
+            display: none;
+        }
+
+        /* ── Terminal log ── */
+        .panel.log-panel {
+            grid-column: 1 / -1;
+        }
+
+        .log {
+            list-style: none;
+            margin: 0;
+            padding: 14px;
+            display: grid;
+            gap: 0;
+            max-height: 220px;
+            overflow: auto;
+            background: #120a1f;
+            border: 1px solid var(--stroke);
+            border-radius: 10px;
+            font-family: var(--mono);
+            font-size: 0.74rem;
+        }
+
+        .log li {
+            display: grid;
+            grid-template-columns: 88px 1fr;
+            gap: 8px;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(185, 157, 232, 0.08);
+        }
+
+        .log li:last-child {
+            border-bottom: none;
+        }
+
+        .time {
+            color: var(--violet-500);
+        }
+
+        .log li span:last-child {
+            color: var(--violet-300);
+        }
+
+        .log li span:last-child::before {
+            content: "› ";
+            color: var(--violet-600);
+        }
+
+        @media (max-width: 1024px) {
+            .app-frame {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                position: static;
+                height: auto;
+                border-right: none;
+                border-bottom: 1px solid var(--stroke);
+            }
+
+            .grid {
+                grid-template-columns: 1fr;
+            }
+
+            .panel.main-panel {
+                grid-row: auto;
+            }
+
+            .panel.log-panel {
+                grid-column: auto;
+            }
+        }
+
+        @media (max-width: 520px) {
+            .workspace { padding: 14px; }
+            .metric { flex: 1 1 100%; }
+            .movement { flex-direction: column; }
+            .log li { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-frame">
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <h1>Vision Control</h1>
+                <div class="subtitle">MQTT live feed · vision/aurore-mukundwa</div>
+            </div>
+
+            <div>
+                <div class="sidebar-section-label">Connection</div>
+                <div id="connectionPill" class="pill connecting">
+                    <span class="dot"></span>
+                    <span id="connectionText">Connecting</span>
+                </div>
+            </div>
+
+            <div>
+                <div class="sidebar-section-label">Broker config</div>
+                <div class="controls">
+                    <label>
+                        MQTT WebSocket URL
+                        <input id="wsUrlInput" type="text" value="ws://157.173.101.159:9001">
+                    </label>
+                    <label>
+                        Movement topic
+                        <input id="movementTopicInput" type="text" value="vision/aurore-mukundwa/movement">
+                    </label>
+                    <label>
+                        Status topic
+                        <input id="statusTopicInput" type="text" value="vision/aurore-mukundwa/status">
+                    </label>
+                    <button id="connectButton" type="button">Reconnect</button>
+                </div>
+            </div>
+        </aside>
+
+        <div class="workspace">
+            <section class="grid">
+                <div class="panel main-panel">
+                    <div class="panel-title">
+                        <span>Servo command</span>
+                        <span id="lastSeen">No messages</span>
+                    </div>
+                    <div class="command-body">
+                        <div class="movement">
+                            <div id="movementValue" class="movement-value IDLE">IDLE</div>
+                            <div class="metric">
+                                <span>Messages</span>
+                                <strong id="messageCount">0</strong>
+                            </div>
+                        </div>
+
+                        <div class="servo-track" aria-hidden="true">
+                            <div class="servo-center-mark"></div>
+                            <span class="arc-label-r">R</span>
+                            <div id="servoKnob" class="servo-knob IDLE"></div>
+                        </div>
+
+                        <div class="metrics">
+                            <div class="metric">
+                                <span>Faces</span>
+                                <strong id="facesValue">0</strong>
+                            </div>
+                            <div class="metric">
+                                <span>Error X</span>
+                                <strong id="errorValue">0 px</strong>
+                            </div>
+                            <div class="metric">
+                                <span>FPS</span>
+                                <strong id="fpsValue">-</strong>
+                            </div>
+                            <div class="metric">
+                                <span>Confidence</span>
+                                <strong id="confidenceValue">-</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <aside class="panel blue">
+                    <div class="panel-title">
+                        <span>Face lock</span>
+                        <span id="providerValue">-</span>
+                    </div>
+                    <div class="lock-card-inner">
+                        <div id="lockState" class="lock-state">Unlocked</div>
+                        <div id="targetName" class="target-name">Target: none</div>
+                    </div>
+                </aside>
+
+                <div class="panel blue log-panel">
+                    <div class="panel-title">
+                        <span>Activity logs</span>
+                        <span id="topicValue">vision/aurore-mukundwa/status</span>
+                    </div>
+                    <ul id="eventLog" class="log" role="log"></ul>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        const MAX_LOG_ITEMS = 80;
+
+        const els = {
+            pill: document.getElementById("connectionPill"),
+            connectionText: document.getElementById("connectionText"),
+            lastSeen: document.getElementById("lastSeen"),
+            movementValue: document.getElementById("movementValue"),
+            servoKnob: document.getElementById("servoKnob"),
+            messageCount: document.getElementById("messageCount"),
+            facesValue: document.getElementById("facesValue"),
+            errorValue: document.getElementById("errorValue"),
+            fpsValue: document.getElementById("fpsValue"),
+            confidenceValue: document.getElementById("confidenceValue"),
+            providerValue: document.getElementById("providerValue"),
+            lockState: document.getElementById("lockState"),
+            targetName: document.getElementById("targetName"),
+            wsUrlInput: document.getElementById("wsUrlInput"),
+            movementTopicInput: document.getElementById("movementTopicInput"),
+            statusTopicInput: document.getElementById("statusTopicInput"),
+            connectButton: document.getElementById("connectButton"),
+            eventLog: document.getElementById("eventLog"),
+            topicValue: document.getElementById("topicValue"),
+        };
+
+        let client = null;
+        let messageCount = 0;
+        let movementTopic = els.movementTopicInput.value;
+        let statusTopic = els.statusTopicInput.value;
+
+        function setConnectionState(state, text) {
+            els.pill.className = "pill " + state;
+            els.connectionText.textContent = text;
+        }
+
+        function connect() {
+            if (!window.mqtt) {
+                setConnectionState("offline", "MQTT.js missing");
+                addLog("system", "MQTT.js could not load");
+                return;
+            }
+
+            if (client) {
+                client.end(true);
+                client = null;
+            }
+
+            const wsUrl = els.wsUrlInput.value.trim();
+            movementTopic = els.movementTopicInput.value.trim();
+            statusTopic = els.statusTopicInput.value.trim();
+            els.topicValue.textContent = statusTopic;
+
+            setConnectionState("connecting", "Connecting");
+            addLog("system", "connecting " + wsUrl);
+
+            client = mqtt.connect(wsUrl, {
+                clientId: "vision-dashboard-" + Math.random().toString(16).slice(2),
+                clean: true,
+                keepalive: 30,
+                reconnectPeriod: 3000,
+                connectTimeout: 8000,
+            });
+
+            client.on("connect", () => {
+                setConnectionState("connected", "Live");
+                client.subscribe([movementTopic, statusTopic], { qos: 0 }, (err) => {
+                    if (err) addLog("system", "subscribe failed");
+                    else addLog("system", "subscribed");
+                });
+            });
+
+            client.on("reconnect", () => setConnectionState("connecting", "Reconnecting"));
+            client.on("close", () => setConnectionState("offline", "Offline"));
+            client.on("error", (err) => addLog("error", err.message || "MQTT error"));
+            client.on("message", handleMqttMessage);
+        }
+
+        function handleMqttMessage(topic, payloadBuffer) {
+            const payload = new TextDecoder().decode(payloadBuffer).trim();
+            messageCount += 1;
+            els.messageCount.textContent = String(messageCount);
+            els.lastSeen.textContent = new Date().toLocaleTimeString();
+
+            if (topic === movementTopic) {
+                setMovement(payload);
+                addLog("movement", payload);
+                return;
+            }
+
+            if (topic === statusTopic) {
+                try {
+                    const status = JSON.parse(payload);
+                    updateStatus(status);
+                } catch (err) {
+                    addLog("status", "invalid JSON");
+                }
+            }
+        }
+
+        function normalizeMovement(command) {
+            const base = String(command || "IDLE").split(":")[0].trim().toUpperCase();
+            const aliases = {
+                MOVED_LEFT: "LEFT",
+                MOVED_RIGHT: "RIGHT",
+                CENTERED: "CENTER",
+                SEARCHING: "SEARCH",
+                OUT_OF_FRAME: "SEARCH",
+                STOPPED: "IDLE",
+                STOP: "IDLE",
+            };
+            const mapped = aliases[base] || base;
+            return ["LEFT", "RIGHT", "CENTER", "SEARCH", "IDLE"].includes(mapped) ? mapped : "IDLE";
+        }
+
+        function formatStatusLog(status) {
+            const parts = [];
+            if (status.movement != null) parts.push("movement=" + status.movement);
+            if (status.target != null) parts.push("target=" + status.target);
+            parts.push("locked=" + (status.locked ? "yes" : "no"));
+            parts.push("face=" + (status.locked_face_found ? "found" : "not found"));
+            if (status.faces != null) parts.push("faces=" + status.faces);
+            if (status.error_x != null) parts.push("err=" + formatNumber(status.error_x, 1) + "px");
+            if (status.fps != null) parts.push("fps=" + formatNumber(status.fps, 1));
+            if (status.similarity != null) parts.push("sim=" + formatNumber(status.similarity, 3));
+            else if (status.distance != null) parts.push("dist=" + formatNumber(status.distance, 3));
+            if (status.provider) parts.push("provider=" + status.provider);
+            return parts.join(" · ");
+        }
+
+        function updateStatus(status) {
+            if (status.movement) setMovement(String(status.movement));
+
+            els.facesValue.textContent = String(status.faces ?? 0);
+            els.errorValue.textContent = formatNumber(status.error_x, 1) + " px";
+            els.fpsValue.textContent = status.fps == null ? "-" : formatNumber(status.fps, 1);
+            if (status.similarity != null) {
+                els.confidenceValue.textContent = formatNumber(status.similarity * 100, 1) + "%";
+            } else if (status.distance != null) {
+                els.confidenceValue.textContent = "sim " + formatNumber(1 - status.distance, 3);
+            } else {
+                els.confidenceValue.textContent = "-";
+            }
+            els.providerValue.textContent = status.provider || "-";
+
+            const locked = Boolean(status.locked);
+            els.lockState.textContent = locked ? "Locked" : "Unlocked";
+            els.targetName.textContent = "Target: " + (status.target || "none");
+
+            addLog("status", formatStatusLog(status));
+        }
+
+        function setMovement(command) {
+            const raw = String(command || "STOPPED").toUpperCase();
+            const known = normalizeMovement(command);
+            const stepMatch = raw.match(/^(LEFT|RIGHT|MOVED_LEFT|MOVED_RIGHT):(\d+)$/i);
+            const display = stepMatch
+                ? raw.split(":")[0] + ":" + stepMatch[2]
+                : raw.split(":")[0];
+            els.movementValue.textContent = display;
+            els.movementValue.className = "movement-value " + known;
+            els.servoKnob.className = "servo-knob " + known;
+        }
+
+        function addLog(kind, text) {
+            const item = document.createElement("li");
+            const stamp = document.createElement("span");
+            const body = document.createElement("span");
+            stamp.className = "time";
+            stamp.textContent = new Date().toLocaleTimeString();
+            body.textContent = `${kind}: ${text}`;
+            item.append(stamp, body);
+            els.eventLog.prepend(item);
+            while (els.eventLog.children.length > MAX_LOG_ITEMS) {
+                els.eventLog.removeChild(els.eventLog.lastChild);
+            }
+        }
+
+        function formatNumber(value, digits) {
+            const num = Number(value);
+            if (!Number.isFinite(num)) return "0";
+            return num.toFixed(digits);
+        }
+
+        els.connectButton.addEventListener("click", connect);
+        connect();
+    </script>
+</body>
+</html>
